@@ -173,6 +173,31 @@ HWND game_window() {
 
 bool game_in_front(HWND hwnd) { return hwnd && GetForegroundWindow() == hwnd && !IsIconic(hwnd); }
 
+// A controller press while another window is in front (the app the game was started from, a desktop view, a
+// streaming app): many games read no input without focus (Rewired, the Input System, Unity's keyboard), and the
+// emulated keys and mouse go to the front window. The press brings the game's window forward, at most every 2 s.
+// Windows lets only the foreground thread's input queue take the foreground, so this one joins it for the call.
+ULONGLONG g_lastRaise;
+bool g_anyDown;
+void raise_on_press(const PrxControllers& c, const PrxInputConfig& cfg) {
+    bool any = c.buttons != 0 || c.lTrigger > 0.5f || c.rTrigger > 0.5f || c.lGrip > 0.6f || c.rGrip > 0.6f;
+    bool pressed = any && !g_anyDown;
+    g_anyDown = any;
+    HWND hwnd = game_window();
+    ULONGLONG now = GetTickCount64();
+    if (!pressed || cfg.neutral || !hwnd || game_in_front(hwnd) || now - g_lastRaise < 2000) return;
+    g_lastRaise = now;
+    if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+    HWND front = GetForegroundWindow();
+    DWORD frontThread = front ? GetWindowThreadProcessId(front, nullptr) : 0, self = GetCurrentThreadId();
+    bool joined = frontThread && frontThread != self && AttachThreadInput(self, frontThread, TRUE);
+    BringWindowToTop(hwnd);
+    bool ok = SetForegroundWindow(hwnd) != 0;
+    if (joined) AttachThreadInput(self, frontThread, FALSE);
+    static int notes;
+    if (notes++ < 3) prx_log("game window brought to the front on a controller press (%s)", ok ? "done" : "Windows refused");
+}
+
 // What the emulation currently holds down: scan codes (0x100 | code = extended) and the three mouse buttons.
 std::bitset<0x200> g_keysSent;
 bool g_mouseSent[3];
@@ -322,29 +347,46 @@ GetStateFn g_origGetState[kMaxHooks];
 SetStateFn g_origSetState[kMaxHooks];
 GetCapsFn g_origGetCaps[kMaxHooks];
 
+// Pad 0 is the controllers' and, when one is plugged in, the real pad's too: buttons of either, the stick or trigger
+// pushed further. The controllers alone took pad 0 before, and a real pad there went dead (Megabonk, a tester's).
+SHORT further(SHORT a, SHORT b) { return std::abs((int)a) >= std::abs((int)b) ? a : b; }
+
 template <int N>
 DWORD WINAPI hook_get_state(DWORD user, XINPUT_STATE* state) {
+    if (user != 0 || !state) return g_origGetState[N](user, state);
+    XINPUT_STATE pad;
     {
         std::lock_guard lock(g_padMutex);
-        if (user == 0 && g_padActive && state) {
-            *state = g_pad;
-            return ERROR_SUCCESS;
-        }
+        if (!g_padActive) return g_origGetState[N](user, state);
+        pad = g_pad;
     }
-    return g_origGetState[N](user, state);
+    XINPUT_STATE real{};
+    if (g_origGetState[N](user, &real) == ERROR_SUCCESS) {
+        auto& a = pad.Gamepad;
+        const auto& b = real.Gamepad;
+        a.wButtons |= b.wButtons;
+        a.bLeftTrigger = std::max(a.bLeftTrigger, b.bLeftTrigger), a.bRightTrigger = std::max(a.bRightTrigger, b.bRightTrigger);
+        a.sThumbLX = further(a.sThumbLX, b.sThumbLX), a.sThumbLY = further(a.sThumbLY, b.sThumbLY);
+        a.sThumbRX = further(a.sThumbRX, b.sThumbRX), a.sThumbRY = further(a.sThumbRY, b.sThumbRY);
+        pad.dwPacketNumber += real.dwPacketNumber;  // changes whenever either does
+    }
+    *state = pad;
+    return ERROR_SUCCESS;
 }
 
 template <int N>
 DWORD WINAPI hook_set_state(DWORD user, XINPUT_VIBRATION* vibration) {
+    bool ours = false;
     {
         std::lock_guard lock(g_padMutex);
         if (user == 0 && g_padActive && vibration) {
             g_vibration[0] = vibration->wLeftMotorSpeed;
             g_vibration[1] = vibration->wRightMotorSpeed;
-            return ERROR_SUCCESS;
+            ours = true;
         }
     }
-    return g_origSetState[N](user, vibration);
+    DWORD r = g_origSetState[N](user, vibration);  // a real pad on 0 rumbles too
+    return ours ? ERROR_SUCCESS : r;
 }
 
 template <int N>
@@ -507,6 +549,7 @@ PRX_API uint32_t prx_input_update(const PrxInputConfig* cfg, const PrxController
     bool start = ms < g_startUntil;
     hysteresis(g_gripDown[0], c.lGrip);
     hysteresis(g_gripDown[1], c.rGrip);
+    if (!test) raise_on_press(c, *cfg);
     update_pointer(c, *cfg);
     update_pad(c, *cfg, start);
     update_keyboard_mouse(c, *cfg, start, dt);

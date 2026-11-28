@@ -296,6 +296,7 @@ namespace PortXR
                 Native.prx_input_update(ref idle, null, out _);
             }
             VirtualPad.Update();
+            InputFocus.Update();
             GL.IssuePluginEvent(renderEvent, Native.EvBegin);
         }
 

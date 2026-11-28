@@ -5,6 +5,11 @@
 - Unreal 5.5 games (A Game About Digging A Hole) no longer crash as VR starts. The engine's own copy of the stereo
   picture into the window ran on a render target already sized for the headset, seconds before the session ran, and
   crashed there. The headset's render target is now asked for only once the session runs, as UEVR does.
+- Controls reach the game when its window is not in front (started from the app, a desktop view or a streaming app
+  took the focus): a controller press brings the game window forward; Rewired games and games on the Input System
+  read input whatever has the focus. Megabonk took no input from the controllers or a real gamepad.
+- Gamepad mode: a real gamepad works beside the controllers. Both now share pad 1 (buttons of either, the stick
+  pushed further); the controllers took it over and the real pad went dead.
 
 ## 0.7.2 - 2026-11-28
 
