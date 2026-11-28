@@ -782,7 +782,10 @@ uintptr_t g_sizeReturn;  // where the engine asked for our size: it asks for the
 // eye texture for the frame: the handle goes to the UI's texture again then (ui_target).
 void on_render_ask();
 uint64_t rtm_zero(void*) { return on_render_ask(), 0; }  // every other slot: false, nothing, PF_Unknown, "allocate it yourself"
-uint64_t rtm_one(void*) { return on_render_ask(), 1; }   // ShouldUseSeparateRenderTarget
+// ShouldUseSeparateRenderTarget: only while the headset runs, as in UEVR. The eye size is known as soon as the core
+// starts, seconds before the session runs; a render target of that size handed to the device's own copy into the
+// window (render_texture_hook passes through until then) crashed UE 5.5 in that copy (A Game About Digging A Hole).
+uint64_t rtm_separate(void*) { return on_render_ask(), g_vr ? 1 : 0; }
 // Slots 5 and 6: GetNumberOfBufferedFrames is 5 before UE 4.26 and 6 after (NeedReAllocateShadingRateTexture came in
 // before it, and AllocateRenderTargetTexture follows it). The call right after CalculateRenderTargetSize is that one
 // (told by its return address): 1 frame; anything else answers false.
@@ -1242,7 +1245,7 @@ void install(void** vt, const Slots& s) {
     g_adjust = (AdjustFn)patch(&vt[s.offset - 3], (void*)&adjust_hook);
     g_renderTexture = (RenderTextureFn)patch(&vt[s.offset + 3], (void*)&render_texture_hook);
     for (auto& f : g_rtmTable) f = (void*)&rtm_zero;
-    g_rtmTable[0] = (void*)&rtm_one;
+    g_rtmTable[0] = (void*)&rtm_separate;
     g_rtmTable[2] = (void*)&rtm_size;
     g_rtmTable[3] = (void*)&rtm_realloc;
     g_rtmTable[5] = g_rtmTable[6] = (void*)&rtm_slot5_6;

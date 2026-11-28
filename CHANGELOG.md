@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Unreal 5.5 games (A Game About Digging A Hole) no longer crash as VR starts. The engine's own copy of the stereo
+  picture into the window ran on a render target already sized for the headset, seconds before the session ran, and
+  crashed there. The headset's render target is now asked for only once the session runs, as UEVR does.
+
 ## 0.7.2 - 2026-11-28
 
 - Unity games: a script that runs for over a second (an endless loop) is stopped and switched off, as it already was
