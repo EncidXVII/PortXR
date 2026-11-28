@@ -21,6 +21,8 @@ what we need.
 3. Pick a game and press **Play in VR**. If Steam asks which version to start (DX11 or DX12), either works.
 4. In VR, **double-tap the left menu button** (or press F11) for the VR menu: display (Full VR, 3D screen, VR screen), recenter, world scale,
    controls, head aim.
+5. After the first game, stay in the headset: the VR menu's **Library** tab quits the game or starts another one with
+   VR added. Only the first game of a session needs `PortXR.exe` (or Virtual Desktop's desktop view).
 
 **Remove VR** on a game's page puts its folder back exactly as it was.
 
