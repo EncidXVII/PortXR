@@ -10,6 +10,13 @@
   read input whatever has the focus. Megabonk took no input from the controllers or a real gamepad.
 - Gamepad mode: a real gamepad works beside the controllers. Both now share pad 1 (buttons of either, the stick
   pushed further); the controllers took it over and the real pad went dead.
+- Recentring through the headset (holding the Meta button, SteamVR's Reset View) recentres PortXR too: the view, UI
+  panel and screen stayed where the old centre was.
+- VR no longer gives up at once when the runtime still holds the instance of a moment before (`LIMIT_REACHED`, seen
+  in The Callisto Protocol): it tries again for two seconds.
+- Logs name OpenXR errors before an instance exists (`xrCreateInstance failed: ?` before).
+- **Export logs** adds Unreal's own log and its newest crash report, and the VR runtime the game went to.
+- On Virtual Desktop the game page says that no SteamVR is needed.
 
 ## 0.7.2 - 2026-11-28
 

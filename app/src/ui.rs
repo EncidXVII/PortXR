@@ -58,6 +58,25 @@ fn theme_path() -> PathBuf {
     dirs::config_dir().unwrap_or_default().join("PortXR").join("theme.txt")
 }
 
+// "Check for updates" (Settings): off only when PortXR/updates.txt says so, so a new install checks.
+fn update_check_path() -> PathBuf {
+    dirs::config_dir().unwrap_or_default().join("PortXR").join("updates.txt")
+}
+
+fn update_check_on() -> bool {
+    !fs::read_to_string(update_check_path()).is_ok_and(|s| s.trim().eq_ignore_ascii_case("off"))
+}
+
+// Asks once, off the UI thread, and leaves a newer release where the toolbar shows its link.
+fn check_update(slot: Arc<Mutex<Option<Release>>>, ctx: egui::Context) {
+    std::thread::spawn(move || {
+        if let Some(r) = latest_release() {
+            *slot.lock().unwrap() = Some(r);
+            ctx.request_repaint();
+        }
+    });
+}
+
 fn load_theme() {
     let name = fs::read_to_string(theme_path()).unwrap_or_default();
     let i = THEMES.iter().position(|(n, _)| n.eq_ignore_ascii_case(name.trim())).unwrap_or(0);
@@ -192,6 +211,7 @@ struct App {
     /// The store and order menus' width last frame: the toolbar keeps them beside the tabs while they fit.
     menus_w: f32,
     update: Arc<Mutex<Option<Release>>>,
+    update_check: bool,
     // Unity games in the Steam library, installed or not (filled in the background: the Unity list may download).
     steam_owned: Arc<Mutex<Option<Vec<games::Owned>>>>,
     // A scan running in the background (start, window focus, F5) hands its result over here.
@@ -244,13 +264,10 @@ impl App {
         load_theme();
         style(&cc.egui_ctx);
         let update = Arc::new(Mutex::new(None));
-        let (slot, ctx) = (update.clone(), cc.egui_ctx.clone());
-        std::thread::spawn(move || {
-            if let Some(r) = latest_release() {
-                *slot.lock().unwrap() = Some(r);
-                ctx.request_repaint();
-            }
-        });
+        let update_check = update_check_on();
+        if update_check {
+            check_update(update.clone(), cc.egui_ctx.clone());
+        }
         let steam_owned = Arc::new(Mutex::new(None));
         let (slot, ctx) = (steam_owned.clone(), cc.egui_ctx.clone());
         std::thread::spawn(move || {
@@ -291,6 +308,7 @@ impl App {
             scripts_open: false,
             menus_w: 360.0,
             update,
+            update_check,
             steam_owned,
             scanned: Arc::new(Mutex::new(None)),
             scanning: false,
@@ -681,6 +699,9 @@ impl App {
                     match games::openxr_runtime() {
                         Some(name) if g.compat() == Compat::Theater => status_line(ui, &format!("Plays on the VR screen through {name}. Controllers work as keyboard and mouse.{last}"), Tone::Info),
                         Some(name) if games::needs_openvr_bridge(&name) => status_line(ui, &format!("{name} needs xrizer or OpenComposite set as the OpenVR runtime: Proton gives games OpenXR only through one. {name}'s guide shows how."), Tone::Bad),
+                        // A tester started SteamVR first, and Virtual Desktop closed it as each game started: the game
+                        // goes to Virtual Desktop's own runtime, and SteamVR only adds a step.
+                        Some(name) if name == "Virtual Desktop" => status_line(ui, &format!("Starts in VR through Virtual Desktop, with no SteamVR needed: press Play here or from Virtual Desktop's desktop view, headset on.{last}"), Tone::Info),
                         Some(name) => status_line(ui, &format!("Starts in VR through {name}. Put your headset on first.{last}"), Tone::Info),
                         None if cfg!(unix) => status_line(ui, "No VR runtime found. Start SteamVR, or set up WiVRn or Monado.", Tone::Bad),
                         None => status_line(ui, "No VR runtime found. Start SteamVR, Virtual Desktop or Meta Quest Link.", Tone::Bad),
@@ -865,6 +886,39 @@ impl App {
         if let Some(i) = theme_picker(ui)
             && let Err(e) = set_theme(ui.ctx(), i)
         {
+            self.report(Err(e.into()));
+        }
+        section_break(ui);
+        eyebrow(ui, "05", "Updates");
+        ui.add_space(24.0);
+        self.update_check_row(ui);
+    }
+
+    // One row laid out as the settings above it: name and hint on the left, Off / On on the right.
+    fn update_check_row(&mut self, ui: &mut Ui) {
+        let name_w = (ui.available_width() - 32.0 - 480.0).clamp(180.0, 300.0);
+        let mut picked = None;
+        egui::Grid::new("updates").num_columns(2).spacing(vec2(32.0, 24.0)).min_col_width(name_w).show(ui, |ui| {
+            ui.vertical(|ui| {
+                ui.set_max_width(name_w);
+                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.add_space((CONTROL_H - ui.text_style_height(&egui::TextStyle::Body)) / 2.0);
+                ui.label(RichText::new("Check for updates").color(INK));
+                let hint = "Asks GitHub for the newest release when PortXR starts and shows a link to it. Nothing is downloaded.";
+                ui.add(egui::Label::new(RichText::new(hint).font(body(SMALL)).color(INK3)).wrap());
+            });
+            picked = ui.vertical(|ui| segmented(ui, &[(false, "Off"), (true, "On")], self.update_check, false)).inner;
+            ui.end_row();
+        });
+        let Some(on) = picked else { return };
+        self.update_check = on;
+        if on {
+            // Switched on: look now, not at the next start.
+            check_update(self.update.clone(), ui.ctx().clone());
+        } else {
+            *self.update.lock().unwrap() = None;
+        }
+        if let Err(e) = write(&update_check_path(), if on { b"on" } else { b"off" }) {
             self.report(Err(e.into()));
         }
     }

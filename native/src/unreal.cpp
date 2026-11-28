@@ -1223,7 +1223,7 @@ bool headset() {
     strcpy_s(ici.applicationInfo.engineName, "PortXR");
     ici.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 0);
     XrInstance instance;
-    if (XrResult res = create(&ici, &instance); XR_FAILED(res)) return note("Unreal: OpenXR instance: error %d", (int)res), false;
+    if (XrResult res = create(&ici, &instance); XR_FAILED(res)) return note("Unreal: OpenXR instance: %s (%d)", result_name(res), (int)res), false;
     PFN_xrGetSystem getSystem = nullptr;
     PFN_xrDestroyInstance destroy = nullptr;
     gpa(instance, "xrGetSystem", (PFN_xrVoidFunction*)&getSystem);
@@ -1232,7 +1232,7 @@ bool headset() {
     XrSystemId system;
     XrResult res = getSystem ? getSystem(instance, &sgi, &system) : XR_ERROR_FUNCTION_UNSUPPORTED;
     bool ok = XR_SUCCEEDED(res);
-    if (!ok) note("Unreal: OpenXR headset: error %d", (int)res);
+    if (!ok) note("Unreal: OpenXR headset: %s (%d)", result_name(res), (int)res);
     if (destroy) destroy(instance);
     return ok;
 }

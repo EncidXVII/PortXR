@@ -171,6 +171,7 @@ XR_FUNCS(XR_DECLARE)
 
 void prx_log(const char* fmt, ...);
 bool xr_ok(XrResult r, const char* what);
+const char* result_name(XrResult r);  // the spec name, with or without an instance
 
 // input.cpp
 bool input_create_actions();

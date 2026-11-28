@@ -1621,16 +1621,45 @@ pub fn export_logs(g: &Game) -> Result<PathBuf, Box<dyn std::error::Error>> {
         g.config_file(),
         installer::receipt_path(&g.dir),
     ];
-    for file in files.into_iter().chain(player_log(g)) {
+    let named = files.into_iter().map(|f| (f.file_name().unwrap().to_string_lossy().into_owned(), f));
+    for (name, file) in named.chain(player_log(g).map(|f| ("Player.log".into(), f))).chain(unreal_logs(g)) {
         // The game may still be running and holding its logs open; std opens files with full sharing.
         let Ok(bytes) = fs::read(&file) else { continue };
-        zip.start_file(file.file_name().unwrap().to_string_lossy(), opts)?;
+        zip.start_file(name, opts)?;
         zip.write_all(&bytes)?;
     }
     zip.start_file("game.txt", opts)?;
     write!(zip, "{}\r\n{}, {}\r\n", g.name, g.engine_label(), g.badge())?;
+    // Which headset software the game went to: a report from Virtual Desktop and one from SteamVR read differently.
+    write!(zip, "VR runtime: {}\r\n", openxr_runtime().unwrap_or_else(|| "none set up".into()))?;
     zip.finish()?;
     Ok(path)
+}
+
+/// Unreal's own log and its newest crash report, from <project>\Saved beside the game or under LocalAppData\<project>.
+/// A crash said only where PortXR's log stopped (A Game About Digging A Hole stopped at "session created"); the crash
+/// report names the engine function. Shipping builds often write no log, but they keep the crash report.
+fn unreal_logs(g: &Game) -> Vec<(String, PathBuf)> {
+    let Some(project) = g.unreal_exe.as_ref().and_then(|exe| exe.ancestors().nth(3)) else { return vec![] };
+    let name = project.file_name().unwrap_or_default();
+    let saved = [Some(project.join("Saved")), dirs::data_local_dir().map(|d| d.join(name).join("Saved"))];
+    let newest = |dir: PathBuf, file: bool| {
+        fs::read_dir(dir).ok()?.flatten()
+            .filter(|e| e.file_type().is_ok_and(|t| if file { t.is_file() } else { t.is_dir() }))
+            .filter(|e| !file || e.path().extension().is_some_and(|x| x == "log"))
+            .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
+            .map(|e| e.path())
+    };
+    let mut out = vec![];
+    for dir in saved.into_iter().flatten() {
+        if let Some(log) = newest(dir.join("Logs"), true) {
+            out.push((format!("Unreal {}", log.file_name().unwrap().to_string_lossy()), log));
+        }
+        if let Some(crash) = newest(dir.join("Crashes"), false) {
+            out.push(("Unreal crash.xml".into(), crash.join("CrashContext.runtime-xml")));
+        }
+    }
+    out
 }
 
 // Unity writes Player.log under LocalLow\<company>\<product>, both listed in <game>_Data\app.info.

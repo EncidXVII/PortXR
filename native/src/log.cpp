@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "common.h"
+#include <openxr/openxr_reflection.h>
 #include <cstdarg>
 #include <cstdio>
 #include <share.h>
@@ -31,10 +32,21 @@ void prx_log(const char* fmt, ...) {
     if (file) fprintf(file, "%s\n", buf), fflush(file);
 }
 
+// The result's name from the headers: xrResultToString needs an instance, and the failures that matter most (no
+// instance, no session) come before there is one. Logs said "xrCreateInstance failed: ? (-10)".
+const char* result_name(XrResult r) {
+    switch (r) {
+#define PRX_RESULT_CASE(name, value) \
+    case name: return #name;
+        XR_LIST_ENUM_XrResult(PRX_RESULT_CASE)
+#undef PRX_RESULT_CASE
+    default: return "?";
+    }
+}
+
 bool xr_ok(XrResult r, const char* what) {
     if (XR_SUCCEEDED(r)) return true;
-    char name[XR_MAX_RESULT_STRING_SIZE] = "?";
-    if (xrResultToString && g_xr.instance) xrResultToString(g_xr.instance, r, name);
+    const char* name = result_name(r);
     prx_log("%s failed: %s (%d)", what, name, (int)r);
     // The runtime crashed or was closed: stop the frame loop so the plugin can tear down and retry.
     if (r == XR_ERROR_INSTANCE_LOST || r == XR_ERROR_SESSION_LOST || r == XR_ERROR_RUNTIME_FAILURE)

@@ -14,7 +14,7 @@ what we need.
 ## Set up
 
 1. Unzip anywhere and keep the folder together (`PortXR.exe` needs the `payload` folders next to it).
-2. Start your headset runtime, then run `PortXR.exe`. It lists the games it finds (Steam, Epic, GOG, itch and
+2. Start your headset runtime (on Virtual Desktop that is all: no SteamVR needed), then run `PortXR.exe`. It lists the games it finds (Steam, Epic, GOG, itch and
    the usual game folders). Missing one? **Add game +** and pick its folder. **Not installed** lists the games
    in your Steam library that are not on this PC: click one and Steam installs it.
    A game with a problem only it has may be fixable with a script: see `SCRIPTING.md`, and send us any script that helped.
@@ -48,6 +48,7 @@ For each game, send:
 
 1. The game's name and what you saw (a phone photo through the lens helps).
 2. Its logs: select the game in `PortXR.exe` → **Export logs**. That saves one zip to your desktop.
-3. Your headset and runtime, for example "Quest 3, Virtual Desktop".
+3. Your headset and runtime, for example "Quest 3, Virtual Desktop". On Virtual Desktop, say whether SSW was on: its
+   smoothing smears fast objects when a game runs below the headset's rate.
 
 Works perfectly? Tell us that too: knowing what works is as useful as knowing what breaks.

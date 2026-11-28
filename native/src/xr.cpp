@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "gpu.h"
+#include "rig.h"
 #include <wrl/client.h>
 #include <algorithm>
 #include <cmath>
@@ -322,6 +323,12 @@ void poll_events() {
         } else if (ev.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
             g_running = false;
             g_xr.state = StateFailed;
+        } else if (ev.type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING &&
+                   ((XrEventDataReferenceSpaceChangePending&)ev).referenceSpaceType == XR_REFERENCE_SPACE_TYPE_LOCAL) {
+            // The player recentred through the runtime (holding the Meta button, SteamVR's Reset View): the view, the
+            // UI panel and the screen follow, as with the VR menu's Recenter. They stayed where the old centre was.
+            prx_log("runtime recentred the view");
+            rig::recenter();
         }
         ev = {XR_TYPE_EVENT_DATA_BUFFER};
     }
@@ -726,7 +733,16 @@ PRX_API int32_t prx_init(const char* appName, int32_t api, int32_t* recommendedW
     ici.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 0);
     ici.enabledExtensionCount = (uint32_t)enabled.size();
     ici.enabledExtensionNames = enabled.data();
-    if (!xr_ok(xrCreateInstance(&ici, &g_xr.instance), "xrCreateInstance")) return fail("instance creation failed");
+    // LIMIT_REACHED right after the Unreal headset check's own instance (The Callisto Protocol, a tester's): a runtime
+    // may let go of an instance a moment after it is destroyed. A few short tries, at startup only.
+    XrResult created = xrCreateInstance(&ici, &g_xr.instance);
+    for (int i = 0; created == XR_ERROR_LIMIT_REACHED && i < 4; ++i) {
+        Sleep(500);
+        created = xrCreateInstance(&ici, &g_xr.instance);
+    }
+    if (!xr_ok(created, "xrCreateInstance"))
+        return fail(created == XR_ERROR_LIMIT_REACHED ? "instance creation failed: another app holds the VR runtime"
+                                                      : "instance creation failed");
     if (!load_functions()) return fail("runtime is missing core functions");
 
     XrSystemGetInfo sgi{XR_TYPE_SYSTEM_GET_INFO, nullptr, XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY};
