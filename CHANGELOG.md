@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.3 - 2026-11-28
 
 - Unreal 5.5 games (A Game About Digging A Hole) no longer crash as VR starts. The engine's own copy of the stereo
   picture into the window ran on a render target already sized for the headset, seconds before the session ran, and
@@ -17,6 +17,7 @@
 - Logs name OpenXR errors before an instance exists (`xrCreateInstance failed: ?` before).
 - **Export logs** adds Unreal's own log and its newest crash report, and the VR runtime the game went to.
 - On Virtual Desktop the game page says that no SteamVR is needed.
+- Settings has a **Check for updates** switch. Off, PortXR makes no request to GitHub when it starts.
 
 ## 0.7.2 - 2026-11-28
 
