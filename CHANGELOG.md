@@ -17,7 +17,7 @@
 - Logs name OpenXR errors before an instance exists (`xrCreateInstance failed: ?` before).
 - **Export logs** adds Unreal's own log and its newest crash report, and the VR runtime the game went to.
 - On Virtual Desktop the game page says that no SteamVR is needed.
-- Settings has a **Check for updates** switch. Off, PortXR makes no request to GitHub when it starts.
+- Settings has a **Check for updates** switch. Off, PortXR does not ask GitHub for a newer version when it starts.
 
 ## 0.7.2 - 2026-11-28
 
