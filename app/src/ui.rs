@@ -2019,6 +2019,9 @@ fn play_godot(g: &Game) -> Result<String, Box<dyn Error>> {
 }
 
 fn uninstall(g: &Game) -> Result<String, Box<dyn Error>> {
+    if installer::running(g) {
+        return Err("The game is running. Close it, then remove VR.".into());
+    }
     // Keep the settings (including changes made in the VR menu) for the next install.
     if let Ok(cfg) = fs::read(g.config_file()) {
         write(&saved_path(g), &cfg)?;

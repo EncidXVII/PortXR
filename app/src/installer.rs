@@ -158,7 +158,10 @@ fn install_godot(game: &games::Game) -> Result<(), Box<dyn Error>> {
     // The game's settings stay through an update (a reinstall), as a Unity game's do.
     let settings = if game.godot_core() { fs::read(game.config_file()).ok() } else { None };
     if receipt_path(game_dir).exists() {
-        uninstall(game_dir)?;
+        if game.godot_core() && running(game) {
+            return Err(RUNNING.into());
+        }
+        uninstall(game_dir).inspect_err(|_| keep_settings(game, settings.as_deref()))?;
     }
     if game.godot_core() {
         install_godot_core(game)?;
@@ -226,7 +229,10 @@ fn install_unreal(game: &games::Game) -> Result<(), Box<dyn Error>> {
     let game_dir = game.dir.as_path();
     let settings = fs::read(game.config_file()).ok();
     if receipt_path(game_dir).exists() {
-        uninstall(game_dir)?;
+        if running(game) {
+            return Err(RUNNING.into());
+        }
+        uninstall(game_dir).inspect_err(|_| keep_settings(game, settings.as_deref()))?;
     }
     let exe_dir = unreal_dir(game)?;
     if exe_dir.join("dwmapi.dll").exists() {
@@ -246,6 +252,25 @@ fn install_unreal(game: &games::Game) -> Result<(), Box<dyn Error>> {
         fs::write(config, settings)?;
     }
     Ok(())
+}
+
+/// Whether the game is running now. Windows lets nobody write to the exe of a running program (error 32, a sharing
+/// violation), so asking to is the test; nothing is written. Under Wine the prefix check in uninstall() does this.
+pub fn running(game: &games::Game) -> bool {
+    let exe = game.unreal_exe.as_ref().unwrap_or(&game.exe);
+    cfg!(windows) && fs::OpenOptions::new().write(true).open(exe).is_err_and(|e| e.raw_os_error() == Some(32))
+}
+
+const RUNNING: &str = "The game is running. Close it; Play in VR then brings it up to this version.";
+
+/// An update that stops half-way through removing the old files (the running game holds its log open) has already
+/// deleted the game's settings: they go back, so the next try still has them.
+fn keep_settings(game: &games::Game, settings: Option<&[u8]>) {
+    if let Some(settings) = settings {
+        let config = game.config_file();
+        let _ = fs::create_dir_all(config.parent().unwrap());
+        let _ = fs::write(config, settings);
+    }
 }
 
 /// Writes `files` (paths relative to the game folder) with a receipt and backups first, as install() does. Folders in
