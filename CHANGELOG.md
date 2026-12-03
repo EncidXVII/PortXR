@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.4 - 2026-12-03
+
+- An update that meets a running Unreal or Godot game waits for the game to close, and says so, instead of removing
+  half of the old files and that game's settings with them. **Remove VR** says the same while the game runs.
+- Adding VR that fails half-way (antivirus holding a file, a full disk) is taken out again. The game counted as set
+  up and started flat every time.
+- **Play in VR** puts back files of PortXR's that went missing from a set-up game (antivirus took the loader, a
+  store's file check removed it). The game started flat with nothing said.
+- Each game has its own saved settings. Two games in folders of one name (`WindowsNoEditor`, `Game`) shared a file,
+  and one took the other's camera and console commands. Settings saved before are still read.
+- Games added with **Add VR anyway** follow changes to the all-games settings, as the rest do.
+- Every request has a 90 second limit. On a stalled connection **Get script** stayed on "Downloading…" until a
+  restart.
+- The library is read again in the background after a folder is added or removed. The window froze for seconds.
+- **Export logs** no longer stops when Unreal keeps two logs or crash reports of one name.
+- README: the first **Play in VR** sets a game up; it described an **Add VR** button that is gone.
+
 ## 0.7.3 - 2026-11-28
 
 - Unreal 5.5 games (A Game About Digging A Hole) no longer crash as VR starts. The engine's own copy of the stereo
