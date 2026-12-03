@@ -2057,7 +2057,7 @@ fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 fn latest_release() -> Option<Release> {
     let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
-    let r: Release = ureq::get(&url).header("User-Agent", "PortXR").call().ok()?.body_mut().read_json().ok()?;
+    let r: Release = ureq::get(&url).header("User-Agent", "PortXR").config().timeout_global(Some(games::NET_TIMEOUT)).build().call().ok()?.body_mut().read_json().ok()?;
     (version(&r.tag_name) > version(env!("CARGO_PKG_VERSION"))).then_some(r)
 }
 

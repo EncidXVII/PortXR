@@ -6,6 +6,10 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// For every request PortXR makes, body included: without one a stalled connection never ends, and its button
+/// stays busy. Long enough for the largest list on a slow line.
+pub const NET_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
+
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::installer;
@@ -1354,6 +1358,9 @@ fn refresh_anti_cheat() {
     let url = "https://raw.githubusercontent.com/AreWeAntiCheatYet/AreWeAntiCheatYet/HEAD/games.json";
     let Some(json) = ureq::get(url)
         .header("User-Agent", "PortXR (VR injector; anti-cheat list)")
+        .config()
+        .timeout_global(Some(NET_TIMEOUT))
+        .build()
         .call()
         .ok()
         .and_then(|mut r| r.body_mut().with_config().limit(16 << 20).read_json::<serde_json::Value>().ok())
@@ -1396,6 +1403,9 @@ fn engine_games() -> Option<std::collections::HashMap<u32, (String, String)>> {
                 .query("query", query)
                 .header("User-Agent", "PortXR (VR injector; engine game list)")
                 .header("Accept", "application/sparql-results+json")
+                .config()
+                .timeout_global(Some(NET_TIMEOUT))
+                .build()
                 .call()
                 .ok()
                 .and_then(|mut r| r.body_mut().with_config().limit(64 << 20).read_json::<serde_json::Value>().ok())

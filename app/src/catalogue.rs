@@ -70,7 +70,7 @@ pub fn cached() -> Catalogue {
 
 /// The list as it is now, kept for next time. None when offline or when the site has moved to a newer format.
 pub fn fetch() -> Option<Catalogue> {
-    let bytes = ureq::get(URL).header("User-Agent", "PortXR (game catalogue)").call().ok()?.body_mut().with_config().limit(4 << 20).read_to_vec().ok()?;
+    let bytes = ureq::get(URL).header("User-Agent", "PortXR (game catalogue)").config().timeout_global(Some(crate::games::NET_TIMEOUT)).build().call().ok()?.body_mut().with_config().limit(4 << 20).read_to_vec().ok()?;
     let list: Catalogue = serde_json::from_slice(&bytes).ok()?;
     if list.format != FORMAT {
         return None;
@@ -130,6 +130,9 @@ pub fn download(e: &Entry) -> Result<Vec<(File, Vec<u8>)>, String> {
             }
             let bytes = ureq::get(&f.url)
                 .header("User-Agent", "PortXR (game catalogue)")
+                .config()
+                .timeout_global(Some(crate::games::NET_TIMEOUT))
+                .build()
                 .call()
                 .map_err(|_| "Could not reach everyvr.net. Check the connection and try again.".to_string())?
                 .body_mut()
