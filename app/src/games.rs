@@ -1632,9 +1632,13 @@ pub fn export_logs(g: &Game) -> Result<PathBuf, Box<dyn std::error::Error>> {
         installer::receipt_path(&g.dir),
     ];
     let named = files.into_iter().map(|f| (f.file_name().unwrap().to_string_lossy().into_owned(), f));
+    let mut names: Vec<String> = Vec::new();
     for (name, file) in named.chain(player_log(g).map(|f| ("Player.log".into(), f))).chain(unreal_logs(g)) {
         // The game may still be running and holding its logs open; std opens files with full sharing.
         let Ok(bytes) = fs::read(&file) else { continue };
+        // Unreal can keep a log or crash report of one name in two places; a zip takes each name once.
+        let name = if names.contains(&name) { format!("{} {name}", names.len()) } else { name };
+        names.push(name.clone());
         zip.start_file(name, opts)?;
         zip.write_all(&bytes)?;
     }
