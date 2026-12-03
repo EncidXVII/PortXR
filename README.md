@@ -66,7 +66,7 @@ Reality and others through SteamVR, on Windows and on Linux through Proton.
 ## Use it in 3 steps
 
 1. Start your headset runtime (SteamVR, Virtual Desktop, Quest Link, anything with OpenXR), then run `PortXR.exe`.
-2. Pick a game marked **Installed** and press **Play in VR**. **Settings** (top bar) holds the settings for every game; a game's page can change any of them for that game only, with a link back to the all-games value. After **Play in VR** the page says when the game is in VR (or what to check if it starts flat), and later when you last played it in VR. **Add VR** sets a game up without starting it. PortXR installs itself into the game folder; **Remove VR** puts the folder back byte for byte.
+2. Pick a game (its chip says **Full VR** or **VR screen**) and press **Play in VR**: the first press sets the game up. **Settings** (top bar) holds the settings for every game; a game's page can change any of them for that game only, with a link back to the all-games value. After **Play in VR** the page says when the game is in VR (or what to check if it starts flat), and later when you last played it in VR. PortXR installs itself into the game folder; **Remove VR** puts the folder back byte for byte.
 3. In game: **double-tap the left menu button**, look at the back of your left hand, point the right controller at the watch there and pull the trigger, or press F11 for the VR menu: display (Full VR, 3D screen, VR screen), 3D depth, recenter, world scale, comfort (smooth or snap turning by 15/30/45°, a vignette that darkens the edges of your view while you move), height, resolution, button bindings, the game camera to follow, and a frame-time graph. The first time VR starts in a game, a short welcome card walks through recenter, world scale and the controls.
 
 **Uninstall:** close your games, then run `Uninstall PortXR.cmd` in its folder (or `PortXR.exe --uninstall`; on Linux
@@ -134,14 +134,14 @@ Something wrong? Select the game in PortXR.exe and press **Export logs**. It sav
 - IL2CPP games may have stripped engine calls; affected extras switch off with a log line instead of breaking the game.
 - The VR menu's Library tab quits the game, or starts another game with VR added without taking the headset off.
 - 3D screen and VR screen can show your room around the screen instead of black (**Around the screen: Your room**), on headset software that shares its passthrough with apps; SteamVR does not.
-- **Godot 4 games** get full VR. From Godot 4.3, PortXR runs inside the game as it does in Unity games: **Add VR**
+- **Godot 4 games** get full VR. From Godot 4.3, PortXR runs inside the game as it does in Unity games: **Play in VR**
   puts a `PortXR` folder and an `override.cfg` beside the game's exe (Remove VR takes them out again), and the game
   gets the same controls, head and hand aim, laser pointer, wrist watch, VR menu, 3D screen and VR screen modes and
   per-game settings. The headset follows the game's camera, also where the game draws its 3D in a SubViewport (a retro
   resolution); the game's 2D UI sits on a panel in front; the controllers act as a gamepad inside the game. It runs the
   game on Direct3D 12, which Godot's official builds include. Godot 4.0 to 4.2 games, and custom builds without
   Direct3D 12, get VR from the engine's own OpenXR instead (an `override.cfg` and one script; no laser pointer or VR menu there).
-- **Unreal Engine 4.22 to 5.6 games** get full VR from the same core: **Add VR** puts a `dwmapi.dll` beside the game's
+- **Unreal Engine 4.22 to 5.6 games** get full VR from the same core: **Play in VR** puts a `dwmapi.dll` beside the game's
   Shipping exe (`Binaries\Win64`), and the engine then renders both eyes itself. The game's UI sits on a panel in front
   and the controllers act as a gamepad. Full VR, 3D screen or VR screen, with head and hand aim and the crosshair; without a headset
   the game starts as it always did. From UE 4.25 the game's objects are read too: the camera picker, hide objects,
