@@ -217,6 +217,7 @@ struct App {
     // A scan running in the background (start, window focus, F5) hands its result over here.
     scanned: Arc<Mutex<Option<Vec<Game>>>>,
     scanning: bool,
+    scan_again: bool,
     // PORTXR_SHOT: since when the window has been up, and whether its picture was asked for.
     shot_since: Option<std::time::Instant>,
     shot_asked: bool,
@@ -312,6 +313,7 @@ impl App {
             steam_owned,
             scanned: Arc::new(Mutex::new(None)),
             scanning: false,
+            scan_again: false,
             shot_since: None,
             shot_asked: false,
             shot_saved: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -328,9 +330,12 @@ impl App {
         app
     }
 
-    fn rescan(&mut self) {
-        self.games = games::scan();
+    // The library is read again off the UI thread (it walks every drive's store folders). A scan already under way
+    // may have started before the change, so another follows it.
+    fn rescan(&mut self, ctx: &egui::Context) {
         self.page = Page::Library;
+        self.scan_again = self.scanning;
+        self.scan_in_background(ctx);
     }
 
     // PORTXR_SHOT=<file.png>: the window's own picture, taken once the library and its covers have had a moment to
@@ -408,7 +413,7 @@ impl App {
     }
 
     // A game's own folder opens its page; any other folder (D:\Games) adds every Unity game inside it.
-    fn add_game(&mut self) {
+    fn add_game(&mut self, ctx: &egui::Context) {
         let Some(dir) = rfd::FileDialog::new().set_title("Pick a game folder, or a folder that holds several games").pick_folder() else { return };
         if games::detect(&dir).is_some() {
             self.open_dir(&dir);
@@ -417,7 +422,7 @@ impl App {
         match games::add_folder(&dir) {
             Ok(0) => self.status = (format!("No games found in {} or the folders inside it.", dir.display()), Tone::Bad),
             Ok(n) => {
-                self.rescan();
+                self.rescan(ctx);
                 self.status = (format!("Added {n} games from {}.", dir.display()), Tone::Good);
             }
             Err(e) => self.status = (e.to_string(), Tone::Bad),
@@ -656,7 +661,7 @@ impl App {
         ui.label(RichText::new(text).color(INK2));
         ui.add_space(16.0);
         if primary(ui, action).clicked() {
-            self.add_game();
+            self.add_game(ui.ctx());
         }
     }
 
@@ -843,7 +848,10 @@ impl App {
                 && tertiary(ui, "Remove from library").clicked() {
                     match games::remove_folder(root) {
                         Ok(()) => {
-                            self.rescan();
+                            // Gone from the list at once, with every game of that folder; the scan that follows
+                            // confirms it.
+                            self.games.retain(|x| x.added.as_ref() != Some(root));
+                            self.rescan(ui.ctx());
                             self.status = (format!("Removed {} from the library.", g.name), Tone::Good);
                         }
                         Err(e) => self.status = (e.to_string(), Tone::Bad),
@@ -1323,7 +1331,7 @@ impl eframe::App for App {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 24.0;
                     if self.page == Page::Library && secondary(ui, "Add game +").clicked() {
-                        self.add_game();
+                        self.add_game(ui.ctx());
                     }
                     if let Some(r) = self.update.lock().unwrap().clone() {
                         let text = RichText::new(format!("UPDATE {} ↗", r.tag_name.trim_start_matches('v'))).font(mono(LABEL)).color(lime());
@@ -1366,11 +1374,16 @@ impl eframe::App for App {
             self.scan_in_background(ui.ctx());
         }
         // A finished scan waits for the library: replacing the list under an open game page would move its index.
-        if self.page == Page::Library
-            && let Some(found) = self.scanned.lock().unwrap().take() {
-                self.scanning = false;
+        let found = if self.page == Page::Library { self.scanned.lock().unwrap().take() } else { None };
+        if let Some(found) = found {
+            self.scanning = false;
+            // A result from before a folder was added or removed is not shown: the scan that follows it is.
+            if std::mem::take(&mut self.scan_again) {
+                self.scan_in_background(ui.ctx());
+            } else {
                 self.games = found;
             }
+        }
         if let Some(c) = self.catalogue_new.lock().unwrap().take() {
             self.catalogue = c;
         }
