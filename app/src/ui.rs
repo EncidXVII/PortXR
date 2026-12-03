@@ -1968,7 +1968,7 @@ fn configure(g: &Game, defaults: &str) -> Result<(), Box<dyn Error>> {
     }
     // The game's own settings (chosen before the first install, or kept from an earlier one) go in with the plugin;
     // everything else comes from the all-games values.
-    let saved = fs::read_to_string(saved_path(g)).unwrap_or_default();
+    let saved = saved_text(g);
     write(&g.config_file(), settings::fill(&saved, defaults).as_bytes())?;
     Ok(())
 }
@@ -2044,10 +2044,27 @@ fn uninstall(g: &Game) -> Result<String, Box<dyn Error>> {
     Ok("VR removed.".into())
 }
 
-// Settings live in the game's BepInEx config while installed; a copy in %APPDATA% survives uninstalls.
+// Settings live in the game's BepInEx config while installed; a copy in %APPDATA% survives uninstalls. It is named
+// after the game's folder and a mark of its whole path: two games in folders of one name (WindowsNoEditor, Game)
+// shared a file before, and one took the other's camera and console commands.
 fn saved_path(g: &Game) -> PathBuf {
-    let stem: String = g.dir.file_name().unwrap_or_default().to_string_lossy().chars().filter(|c| c.is_alphanumeric() || " -_".contains(*c)).collect();
-    dirs::config_dir().unwrap_or_default().join("PortXR").join("settings").join(format!("{stem}.cfg"))
+    use sha2::Digest;
+    let path = g.dir.to_string_lossy().to_lowercase();
+    let mark: String = sha2::Sha256::digest(path.as_bytes()).iter().take(4).map(|b| format!("{b:02x}")).collect();
+    old_saved_path(g).with_file_name(format!("{}-{mark}.cfg", saved_stem(g)))
+}
+
+fn saved_stem(g: &Game) -> String {
+    g.dir.file_name().unwrap_or_default().to_string_lossy().chars().filter(|c| c.is_alphanumeric() || " -_".contains(*c)).collect()
+}
+
+// Where the copy was until 0.7.3, by the folder's name alone; still read when the game has no file of its own yet.
+fn old_saved_path(g: &Game) -> PathBuf {
+    dirs::config_dir().unwrap_or_default().join("PortXR").join("settings").join(format!("{}.cfg", saved_stem(g)))
+}
+
+fn saved_text(g: &Game) -> String {
+    fs::read_to_string(saved_path(g)).or_else(|_| fs::read_to_string(old_saved_path(g))).unwrap_or_default()
 }
 
 fn defaults_path() -> PathBuf {
@@ -2056,7 +2073,7 @@ fn defaults_path() -> PathBuf {
 
 fn load_cfg(g: &Game) -> String {
     let live = g.config_file();
-    fs::read_to_string(if g.installed() && live.exists() { live } else { saved_path(g) }).unwrap_or_default()
+    if g.installed() && live.exists() { fs::read_to_string(live).unwrap_or_default() } else { saved_text(g) }
 }
 
 fn save_cfg(g: &Game, text: &str) -> std::io::Result<()> {
