@@ -125,12 +125,17 @@ fn install_with(game_dir: &Path, force: bool) -> Result<(), Box<dyn Error>> {
     }
     let receipt = Receipt { version: env!("CARGO_PKG_VERSION").into(), loader_preexisting, created_dirs, files, forced: force };
     write_durable(&receipt_path(game_dir), &serde_json::to_vec(&receipt)?)?;
-    for rel in &sources {
+    let copied = sources.iter().try_for_each(|rel| {
         let target = games::native(game_dir, rel);
         fs::create_dir_all(target.parent().unwrap())?;
-        fs::copy(games::native(&payload, rel), &target)?;
+        fs::copy(games::native(&payload, rel), &target).map(|_| ())
+    });
+    // A copy that failed half-way (antivirus, a full disk) is taken out again: with the receipt left, the game
+    // counted as set up and started flat every time.
+    if copied.is_err() {
+        let _ = uninstall(game_dir);
     }
-    Ok(())
+    Ok(copied?)
 }
 
 /// The script Godot 4.0 to 4.2 games load for VR (godot/portxr_vr.gd), built into the app.
