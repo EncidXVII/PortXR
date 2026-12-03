@@ -1416,7 +1416,8 @@ impl App {
     fn save_defaults(&mut self) -> std::io::Result<()> {
         write(&defaults_path(), self.defaults.as_bytes())?;
         let old = std::mem::replace(&mut self.defaults_saved, self.defaults.clone());
-        for g in self.games.iter().filter(|g| g.compat() == Compat::Supported) {
+        // (A game added anyway is not Supported, and follows the all-games values like the rest.)
+        for g in self.games.iter().filter(|g| g.compat() == Compat::Supported || (g.caution().is_some() && g.installed())) {
             let text = load_cfg(g);
             // No config yet: it is built from the all-games values on install.
             if text.is_empty() {
