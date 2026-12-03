@@ -337,7 +337,7 @@ fn write_durable(path: &Path, data: &[u8]) -> std::io::Result<()> {
 /// Brings an installed game's plugin files up to this build, in place: the loader, its caches (IL2CPP interop takes
 /// minutes to regenerate) and the settings stay. Returns whether anything changed.
 pub fn update(game_dir: &Path) -> Result<bool, Box<dyn Error>> {
-    update_checked(&checked(game_dir, forced(game_dir))?)
+    update_with(&checked(game_dir, forced(game_dir))?, true)
 }
 
 /// VR was added to this game anyway (install_anyway).
@@ -347,6 +347,13 @@ pub fn forced(game_dir: &Path) -> bool {
 
 /// `update` for a game the caller has just checked (the library scan checks every game).
 pub fn update_checked(game: &games::Game) -> Result<bool, Box<dyn Error>> {
+    update_with(game, false)
+}
+
+/// `repair` (Play, not the library scan): files of ours that went missing are put back. The scan runs in the
+/// background on every return to the window, beside whatever the player is doing to the game, and must not write
+/// loader files then.
+fn update_with(game: &games::Game, repair: bool) -> Result<bool, Box<dyn Error>> {
     if game.blocker.is_some() && !(game.caution().is_some() && forced(&game.dir)) {
         uninstall(&game.dir)?;
         return Err("blocked".into());
@@ -378,6 +385,7 @@ pub fn update_checked(game: &games::Game) -> Result<bool, Box<dyn Error>> {
     let mut sources = Vec::new();
     walk(&payload, &payload, &mut sources)?;
     let mut changed = drop_stale(game_dir, &mut receipt, &sources);
+    changed |= repair && restore_missing(game_dir, &payload, &mut receipt);
     for rel in sources.into_iter().filter(|rel| rel.to_lowercase().starts_with(&PLUGIN_DIR.to_lowercase())) {
         let data = fs::read(games::native(&payload, &rel))?;
         let target = games::native(game_dir, &rel);
@@ -398,6 +406,27 @@ pub fn update_checked(game: &games::Game) -> Result<bool, Box<dyn Error>> {
         write_durable(&path, &serde_json::to_vec(&receipt)?)?;
     }
     Ok(changed)
+}
+
+/// A file PortXR put in is gone (antivirus took the loader, a store's file check removed it): the game would start
+/// flat with nothing said. It goes back in from this build; nothing else in the game is touched. A file that
+/// cannot be written (the antivirus again) is left: the plugin update and the game's start go on as before. Returns
+/// whether anything was put back.
+fn restore_missing(game_dir: &Path, payload: &Path, receipt: &mut Receipt) -> bool {
+    let mut restored = false;
+    // The receipt sits where anything can write it: a path that leaves the game folder is not followed.
+    for f in receipt.files.iter_mut().filter(|f| inside(&f.path)) {
+        let (target, source) = (games::native(game_dir, &f.path), games::native(payload, &f.path));
+        if target.exists() || !source.is_file() {
+            continue;
+        }
+        let Ok(data) = fs::read(&source) else { continue };
+        if fs::create_dir_all(target.parent().unwrap()).and_then(|()| fs::write(&target, &data)).is_ok() {
+            f.sha256 = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
+            restored = true;
+        }
+    }
+    restored
 }
 
 /// Plugin files an earlier build installed that this one no longer ships (the plugin's folder under the name it had
@@ -662,6 +691,28 @@ mod tests {
         assert_eq!(fs::read(dir.join("bin").join("override.cfg")).unwrap(), b"theirs");
         assert!(uninstall(&dir).is_err(), "nothing left to remove");
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_file_of_ours_that_went_missing_comes_back() {
+        let (dir, payload) = (game_dir("missing"), game_dir("missing-payload"));
+        fs::write(payload.join("winhttp.dll"), "loader").unwrap();
+        fs::write(dir.join("kept.dll"), "as it is").unwrap();
+        let file = |rel: &str| ReceiptFile { path: rel.into(), sha256: String::new(), backed_up: false };
+        // winhttp.dll is gone from the game; kept.dll is there; theirs.dll is gone and no file of this build.
+        let mut receipt = Receipt {
+            version: "0".into(),
+            loader_preexisting: false,
+            created_dirs: vec![],
+            files: vec![file("winhttp.dll"), file("kept.dll"), file("theirs.dll")],
+            forced: false,
+        };
+        assert!(restore_missing(&dir, &payload, &mut receipt));
+        assert_eq!(fs::read_to_string(dir.join("winhttp.dll")).unwrap(), "loader");
+        assert_eq!(fs::read_to_string(dir.join("kept.dll")).unwrap(), "as it is");
+        assert!(!dir.join("theirs.dll").exists() && !receipt.files[0].sha256.is_empty());
+        assert!(!restore_missing(&dir, &payload, &mut receipt), "nothing left to put back");
+        let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(payload));
     }
 
     #[test]
