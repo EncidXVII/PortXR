@@ -33,3 +33,7 @@ winreg = "0.56.0"
 lto = true
 strip = true
 codegen-units = 1
+
+# Line numbers in backtraces and nothing more: full debug info made target/debug tens of gigabytes.
+[profile.dev]
+debug = "line-tables-only"
