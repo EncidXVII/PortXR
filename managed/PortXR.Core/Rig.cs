@@ -101,7 +101,8 @@ namespace PortXR
         readonly Optional managedCapture = new Optional("Screen capture into a texture"), mirror = new Optional("Desktop mirror"),
             recreate = new Optional("Eye target recreation"), resolve = new Optional("MSAA resolve"),
             pointerDot = new Optional("Pointer dot"), resetView = new Optional("Eye view matrix reset"),
-            bodyLookup = new Optional("Player body lookup"), followLookup = new Optional("Body under the camera");
+            bodyLookup = new Optional("Player body lookup"), followLookup = new Optional("Body under the camera"),
+            keepLoaded = new Optional("Keeping textures across scene loads");
         bool viewMatrixReset;
 
         static Action<RenderTexture> FindCapture()
@@ -177,6 +178,11 @@ namespace PortXR
             }
         }
 
+        // A scene load unloads every asset the game itself does not reference. An IL2CPP game cannot see what this
+        // plugin holds, so a texture no camera was drawing into yet was destroyed under us (Holy Knight Ricca: its
+        // first scene has no 3D camera, and the game crashed in d3d11.dll at the title screen's load).
+        void Keep(RenderTexture rt) => keepLoaded.Run(() => rt.hideFlags = HideFlags.HideAndDontSave);
+
         void CreateEyeTargets()
         {
             float scale = Mathf.Clamp(Settings.RenderScale.Value, 0.25f, 2f) * autoScale;
@@ -199,6 +205,7 @@ namespace PortXR
                     // The D3D12 path reads the camera's own target, which must not be multisampled.
                     antiAliasing = D3D12 ? 1 : Mathf.Max(1, QualitySettings.antiAliasing),
                 };
+                Keep(eyeTargets[e]);
                 eyeTargets[e].Create();
                 eyePtrs[e] = eyeTargets[e].GetNativeTexturePtr();
             }
@@ -279,6 +286,10 @@ namespace PortXR
                 nextScaleCheck = Time.realtimeSinceStartup + 10f;
                 slowChecks = 0;
             }
+
+            // Destroyed all the same (hideFlags stripped, or the game destroys every texture it finds): new ones, as
+            // the headset must never be handed a dead texture.
+            if (eyeTargets[0] == null || eyeTargets[1] == null) CreateEyeTargets();
 
             scripts = scripts ?? new Scripts(this);
             scripts.Update();
@@ -570,6 +581,7 @@ namespace PortXR
                     Destroy(windowTargets[e]);
                 }
                 windowTargets[e] = new RenderTexture(w, h, 32, eye.format, RenderTextureReadWrite.Default) { name = "PortXR Window " + e, antiAliasing = eye.antiAliasing };
+                Keep(windowTargets[e]);
                 windowTargets[e].Create();
                 windowPtrs[e] = windowTargets[e].GetNativeTexturePtr();
             }
@@ -720,6 +732,7 @@ namespace PortXR
             {
                 name = "PortXR UI",
             };
+            Keep(uiTarget);
             uiTarget.Create();
             uiPtr = uiTarget.GetNativeTexturePtr();
         }
@@ -926,6 +939,7 @@ namespace PortXR
                     Destroy(sink);
                 }
                 sink = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "PortXR Sink" };
+                Keep(sink);
             }
             if (GameCam.targetTexture != sink) GameCam.targetTexture = sink;
             screenCleared = clearScreen.Run(() =>
