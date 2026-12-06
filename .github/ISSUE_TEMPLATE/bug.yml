@@ -7,12 +7,18 @@ body:
       label: What happened, and what you expected
     validations:
       required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >-
+        If a game was involved, pick it in PortXR.exe, press **Export logs** and drag the zip here. A crash or a
+        game that stays flat usually cannot be solved without it. If no game was involved, write "no game".
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
       label: PortXR version
     validations:
       required: true
-  - type: markdown
-    attributes:
-      value: If a game was involved, attach the zip from **Export logs** in PortXR.exe.
