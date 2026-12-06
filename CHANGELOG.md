@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.5 - 2026-12-06
+
+- IL2CPP games whose first scene has no 3D camera (a logo or loading screen) no longer crash in `d3d11.dll` when the
+  next scene loads. The scene load unloaded PortXR's eye textures, and the headset was handed dead ones. Reported
+  with Holy Knight Ricca.
+
 ## 0.7.4 - 2026-12-03
 
 - An update that meets a running Unreal or Godot game waits for the game to close, and says so, instead of removing

@@ -114,7 +114,7 @@ namespace PortXR
         }
     }
 
-    [BepInPlugin("portxr.core", "PortXR", "0.7.4")]
+    [BepInPlugin("portxr.core", "PortXR", "0.7.5")]
 #if IL2CPP
     public class Plugin : BepInEx.Unity.IL2CPP.BasePlugin
     {
