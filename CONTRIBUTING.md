@@ -47,6 +47,10 @@ Needs Visual Studio 2022 or later Build Tools (C++ and .NET), CMake 3.24+, .NET 
 IL2CPP payload with a warning; that is fine for work on the app or on Mono games. For the app alone:
 `cargo run --manifest-path app\Cargo.toml`.
 
+Debug builds carry line numbers only (`[profile.dev]` in `app\Cargo.toml`), which keeps `target/debug` from growing to
+tens of gigabytes. To inspect variables in a debugger, set `debug = true` there for that session and do not commit
+it.
+
 ## Test
 
 The harness needs SteamVR installed (it runs the null driver, no headset needed), Python 3 with `pillow` and
