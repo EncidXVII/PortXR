@@ -39,7 +39,7 @@ Define any of these as global functions:
 | Call | Does |
 |---|---|
 | `log(text)` | writes to the game's log |
-| `get(key)`, `set(key, value)` | reads or changes a PortXR setting by its key in the game's settings file: `WorldScale`, `Height`, `HeadAim`, `CameraName`, `Display` (`Stereo`, `Parallax`, `Theater`), `Depth`, `ScreenYaw`, `ScreenPitch`, `ScreenDistance`, `ScreenWidth`, `Mode`… |
+| `get(key)`, `set(key, value)` | reads or changes a PortXR setting by its key in the game's settings file: `WorldScale`, `Height`, `HeadAim`, `CameraName`, `HandDrawnCamera` (`true` lets `CameraName` follow a camera the game keeps switched off and draws by hand), `Display` (`Stereo`, `Parallax`, `Theater`), `Depth`, `ScreenYaw`, `ScreenPitch`, `ScreenDistance`, `ScreenWidth`, `Mode`… |
 | `scene()` | the active scene's name (as `on_scene` gets it) |
 | `camera()` | the head camera's name, or nil |
 | `time()` | seconds since scripts started |

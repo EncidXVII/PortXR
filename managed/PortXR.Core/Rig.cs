@@ -86,7 +86,7 @@ namespace PortXR
         bool failureHandled, restarting;
         float retryAt, retryDelay = 5f;
         int submitErrors;
-        bool forcedTheater;
+        bool forcedTheater, byHand;
         int recommendedW, recommendedH;
         // Automatic render scale: a fraction of Settings.RenderScale, lowered while the headset misses frames.
         float autoScale = 1f, nextScaleCheck, p95BeforeDrop;
@@ -777,9 +777,11 @@ namespace PortXR
         {
             // Every two seconds a better camera may have come up (the game camera enabled again after a menu that
             // only had a weapon or UI camera running).
-            if (GameCam != null && GameCam.isActiveAndEnabled && (Time.frameCount % 120 != 0 || PickCamera() == GameCam)) return GameCam;
+            bool live = GameCam != null && (GameCam.isActiveAndEnabled || (byHand && GameCam.gameObject.activeInHierarchy));
+            if (live && (Time.frameCount % 120 != 0 || PickCamera() == GameCam)) return GameCam;
             ReleaseCamera();
             GameCam = PickCamera();
+            byHand = GameCam != null && !GameCam.enabled;
             if (GameCam != null)
             {
                 savedMask = GameCam.cullingMask;
@@ -822,6 +824,12 @@ namespace PortXR
                     bestScore = score;
                 }
             }
+            // A game that keeps its camera switched off and draws it by hand (HolyKnightRicca's novel scenes): the eyes
+            // only need its place. By name and by its own switch, never on its own: games keep spare cameras switched
+            // off, and a camera a pause menu switched off must still give way to the menu's.
+            if (wanted.Length > 0 && Settings.HandDrawnCamera.Value)
+                foreach (var cam in Find.All<Camera>())
+                    if (cam.name == wanted && !cam.enabled && !IsEye(cam) && !cam.orthographic && Candidate(cam)) return cam;
             return best;
         }
 

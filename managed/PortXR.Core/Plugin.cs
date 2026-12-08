@@ -54,7 +54,7 @@ namespace PortXR
         public static ConfigEntry<AimMode> HeadAim;
         public static ConfigEntry<AimHand> AimWith;
         public static ConfigEntry<CrosshairMode> Crosshair;
-        public static ConfigEntry<bool> WeaponInHand;
+        public static ConfigEntry<bool> WeaponInHand, HandDrawnCamera;
         public static ConfigEntry<UiBackground> UiBlack;
         public static ConfigEntry<ScreenBackground> Background;
         public static ConfigEntry<string> CameraName, Hidden;
@@ -86,6 +86,8 @@ namespace PortXR
             UiBlack = cfg.Bind("View", "UiBlack", UiBackground.Auto,
                 "Auto: when the game paints the whole UI panel opaque, its black turns see-through. SeeThrough: always. Keep: never.");
             CameraName = cfg.Bind("Game", "CameraName", "", "GameObject name of the camera used as the head. Empty picks automatically.");
+            HandDrawnCamera = cfg.Bind("Game", "HandDrawnCamera", false,
+                "Follow the camera named in CameraName also while the game keeps it switched off and draws it by hand (novel scenes in some games).");
             Hidden = cfg.Bind("Game", "Hidden", "", "Objects hidden from the VR menu's Game tab, as hierarchy paths separated by ;.");
             Input = cfg.Bind("Controls", "Mode", InputMode.Auto,
                 "Auto: Gamepad when the game ships a gamepad input library (Input System, Rewired, InControl, XInput wrappers), else KeyboardMouse. " +
