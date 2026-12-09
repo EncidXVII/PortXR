@@ -389,6 +389,15 @@ namespace PortXR
             }
             HideGameCamera();
             if (!byHand) Sink();
+            // A hand-drawn camera may cover only part of the window (a 16:9 picture in a wider one); nothing clears
+            // the rest, which would keep old frames on the UI panel.
+            else screenCleared = clearScreen.Run(() =>
+            {
+                var was = RenderTexture.active;
+                RenderTexture.active = null;
+                GL.Clear(true, true, Color.clear);
+                RenderTexture.active = was;
+            });
             HideOtherCameras();
             canvases.Apply(c => c == GameCam || (others.TryGetValue(c.GetInstanceID(), out var o) && !c.orthographic && (o.mask & ~UiLayers) != 0));
             // Pipeline settings rarely change; a refresh every second catches in-game graphics option changes. The
@@ -441,7 +450,11 @@ namespace PortXR
                 eye.enabled = true;
                 StackPasses(e, eye, refreshExtras);
             }
-            if (refreshExtras) headPost = CameraPost.Off(cam);
+            if (refreshExtras)
+            {
+                CameraPost.EyeEffects(Eyes[0]);
+                headPost = CameraPost.Off(cam);
+            }
             PlaceReticle(camT2);
             Held = 0;
             if (Out.aiming != 0 && Out.handAiming != 0 && Settings.WeaponInHand.Value)
@@ -835,11 +848,10 @@ namespace PortXR
             {
                 WatchDraws();
                 Camera first = null;
-                handDrawn.Clear();
+                named.Clear();
                 foreach (var cam in Find.All<Camera>())
                 {
                     if (cam.name != wanted || cam.enabled || IsEye(cam) || cam.orthographic || !Candidate(cam)) continue;
-                    handDrawn.Add(cam.GetInstanceID());
                     if (first == null) first = cam;
                     if (!Drawn(cam, out _)) continue;
                     if (cam == GameCam) return cam;
@@ -862,11 +874,12 @@ namespace PortXR
         static readonly System.Collections.Generic.Dictionary<int, Draw> draws = new System.Collections.Generic.Dictionary<int, Draw>();
         internal static int DrawsSeen => draws.Count;
         static bool drawsWatched;
-        // While the eyes render, the switched-off cameras of the name draw nothing and clear to transparent: their flat
-        // picture would fill the UI panel. Set as each draw starts (the game writes its layers right before it) and put
-        // back as it ends.
-        static readonly System.Collections.Generic.HashSet<int> handDrawn = new System.Collections.Generic.HashSet<int>();
-        static bool hideDraws;
+        // While the eyes render, every camera of the name draws nothing and clears to transparent, whichever of them
+        // is the head and however the game draws the others (a split screen): their flat picture would fill the UI
+        // panel. Set as each draw starts (the game writes its layers right before it) and put back as it ends.
+        // Whether a camera has the name is looked up once per camera and head pick.
+        static readonly System.Collections.Generic.Dictionary<int, bool> named = new System.Collections.Generic.Dictionary<int, bool>();
+        static string hideDraws;
         static Camera blanked;
         static int blankedMask;
         static CameraClearFlags blankedClear;
@@ -903,7 +916,9 @@ namespace PortXR
             }
             draws[id] = d;
             Unblank();
-            if (!hideDraws || !handDrawn.Contains(id)) return;
+            if (hideDraws == null) return;
+            if (!named.TryGetValue(id, out bool hide)) named[id] = hide = cam.name == hideDraws;
+            if (!hide) return;
             blanked = cam;
             blankedMask = cam.cullingMask;
             blankedClear = cam.clearFlags;
@@ -1061,7 +1076,7 @@ namespace PortXR
 
         void HideGameCamera()
         {
-            hideDraws = byHand;
+            hideDraws = Settings.HandDrawnCamera.Value && Settings.CameraName.Value.Length > 0 ? Settings.CameraName.Value : null;
             // A camera drawn by hand gets its layers, clearing and target from the game before every pass: writing
             // them here does nothing, and its layers are the ones it was drawn with.
             if (byHand)
@@ -1138,7 +1153,7 @@ namespace PortXR
         void RestoreCamera()
         {
             screenCleared = false;
-            hideDraws = false;
+            hideDraws = null;
             canvases.Restore();
             screenQuads.Restore();
             handHeld.Restore();
@@ -1169,9 +1184,10 @@ namespace PortXR
         {
             foreach (var eye in Eyes)
                 if (eye != null) eye.enabled = on;
-            if (!on)
-                foreach (var passes in stackEyes)
-                    foreach (var pass in passes) pass.enabled = false;
+            if (on) return;
+            foreach (var passes in stackEyes)
+                foreach (var pass in passes) pass.enabled = false;
+            CameraPost.EyeEffects(null);
         }
 
         internal bool IsEye(Camera cam) => eyeIds.Contains(cam.GetInstanceID());

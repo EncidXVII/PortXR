@@ -57,7 +57,7 @@ namespace PortXR
         public static ConfigEntry<bool> WeaponInHand, HandDrawnCamera;
         public static ConfigEntry<UiBackground> UiBlack;
         public static ConfigEntry<ScreenBackground> Background;
-        public static ConfigEntry<string> CameraName, Hidden;
+        public static ConfigEntry<string> CameraName, Hidden, EffectsOff;
         public static ConfigEntry<int> MenuKey;
 
         public static void Bind(ConfigFile cfg)
@@ -88,6 +88,9 @@ namespace PortXR
             CameraName = cfg.Bind("Game", "CameraName", "", "GameObject name of the camera used as the head. Empty picks automatically.");
             HandDrawnCamera = cfg.Bind("Game", "HandDrawnCamera", false,
                 "Follow the camera named in CameraName also while the game keeps it switched off and draws it by hand (novel scenes in some games).");
+            EffectsOff = cfg.Bind("Game", "EffectsOff", "",
+                "Post-processing effects the headset view leaves out, as type names separated by ; (DepthOfField;MotionBlur). " +
+                "For games on the Post Processing v2 package; the flat game keeps them.");
             Hidden = cfg.Bind("Game", "Hidden", "", "Objects hidden from the VR menu's Game tab, as hierarchy paths separated by ;.");
             Input = cfg.Bind("Controls", "Mode", InputMode.Auto,
                 "Auto: Gamepad when the game ships a gamepad input library (Input System, Rewired, InControl, XInput wrappers), else KeyboardMouse. " +
