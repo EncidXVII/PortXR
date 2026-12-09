@@ -388,7 +388,7 @@ namespace PortXR
                 return;
             }
             HideGameCamera();
-            Sink();
+            if (!byHand) Sink();
             HideOtherCameras();
             canvases.Apply(c => c == GameCam || (others.TryGetValue(c.GetInstanceID(), out var o) && !c.orthographic && (o.mask & ~UiLayers) != 0));
             // Pipeline settings rarely change; a refresh every second catches in-game graphics option changes. The
@@ -441,7 +441,7 @@ namespace PortXR
                 eye.enabled = true;
                 StackPasses(e, eye, refreshExtras);
             }
-            if (refreshExtras) headPost = CameraPost.Off(cam);
+            if (refreshExtras && !byHand) headPost = CameraPost.Off(cam);
             PlaceReticle(camT2);
             Held = 0;
             if (Out.aiming != 0 && Out.handAiming != 0 && Settings.WeaponInHand.Value)
@@ -778,7 +778,9 @@ namespace PortXR
             // Every two seconds a better camera may have come up (the game camera enabled again after a menu that
             // only had a weapon or UI camera running).
             bool live = GameCam != null && (GameCam.isActiveAndEnabled || (byHand && GameCam.gameObject.activeInHierarchy));
-            if (live && (Time.frameCount % 120 != 0 || PickCamera() == GameCam)) return GameCam;
+            // A hand-drawn head the game stopped drawing (the cut went to another camera of the name) gives way sooner.
+            int every = byHand && live && !Drawn(GameCam, out _) ? 10 : 120;
+            if (live && (Time.frameCount % every != 0 || PickCamera() == GameCam)) return GameCam;
             ReleaseCamera();
             GameCam = PickCamera();
             byHand = GameCam != null && !GameCam.enabled;
@@ -827,11 +829,69 @@ namespace PortXR
             // A game that keeps its camera switched off and draws it by hand (HolyKnightRicca's novel scenes): the eyes
             // only need its place. By name and by its own switch, never on its own: games keep spare cameras switched
             // off, and a camera a pause menu switched off must still give way to the menu's.
+            // Several can share the name (its novel scenes have three): the one the game drew last frame is the view,
+            // the current head first so a split screen does not swap it.
             if (wanted.Length > 0 && Settings.HandDrawnCamera.Value)
+            {
+                WatchDraws();
+                Camera first = null;
                 foreach (var cam in Find.All<Camera>())
-                    if (cam.name == wanted && !cam.enabled && !IsEye(cam) && !cam.orthographic && Candidate(cam)) return cam;
+                {
+                    if (cam.name != wanted || cam.enabled || IsEye(cam) || cam.orthographic || !Candidate(cam)) continue;
+                    if (first == null) first = cam;
+                    if (!Drawn(cam, out _)) continue;
+                    if (cam == GameCam) return cam;
+                    if (best == null) best = cam;
+                }
+                return best ?? first;
+            }
             return best;
         }
+
+        // What the game drew, by camera: the frame, the layers of every pass in it (a camera drawn by hand can be drawn
+        // more than once a frame, each time with other layers: scenery, then characters) and how the first pass
+        // cleared. Built-in pipeline only; elsewhere nothing is seen and the first camera of the name is followed with
+        // the layers it shows.
+        struct Draw
+        {
+            public int frame, mask;
+            public CameraClearFlags clear;
+        }
+        static readonly System.Collections.Generic.Dictionary<int, Draw> draws = new System.Collections.Generic.Dictionary<int, Draw>();
+        internal static int DrawsSeen => draws.Count;
+        static bool drawsWatched;
+
+        static void WatchDraws()
+        {
+            if (drawsWatched) return;
+            drawsWatched = true;
+            try
+            {
+#if IL2CPP
+                Camera.onPreCull = Il2CppSystem.Delegate.Combine(Camera.onPreCull, (Camera.CameraCallback)new Action<Camera>(OnDraw)).Cast<Camera.CameraCallback>();
+#else
+                Camera.onPreCull += OnDraw;
+#endif
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("HandDrawnCamera: the game's draws cannot be watched (" + e.GetType().Name + "); the first camera of the name is followed.");
+            }
+        }
+
+        static void OnDraw(Camera cam)
+        {
+            int id = cam.GetInstanceID();
+            var d = new Draw { frame = Time.frameCount, mask = cam.cullingMask, clear = cam.clearFlags };
+            if (draws.TryGetValue(id, out var was) && was.frame == d.frame)
+            {
+                d.mask |= was.mask;
+                d.clear = was.clear;
+            }
+            draws[id] = d;
+        }
+
+        static bool Drawn(Camera cam, out Draw d) => draws.TryGetValue(cam.GetInstanceID(), out d) && d.frame >= Time.frameCount - 1;
 
         // Cameras drawing to the screen, and ones drawing the world into a screen-shaped texture that the game then
         // shows on a quad (low-resolution pixel art, CRT looks): the world camera is the head there. Our own preview
@@ -966,6 +1026,24 @@ namespace PortXR
 
         void HideGameCamera()
         {
+            // A camera drawn by hand gets its layers, clearing and target from the game before every pass: writing
+            // them here does nothing, and its layers are the ones it was drawn with.
+            if (byHand)
+            {
+                if (Drawn(GameCam, out var d))
+                {
+                    savedMask = d.mask & ~UiLayers;
+                    savedClear = d.clear;
+                    savedBackground = GameCam.backgroundColor;
+                }
+                // Drawn over a picture the game cleared itself: the eyes have none, so they clear to black.
+                if (savedClear == CameraClearFlags.Depth || savedClear == CameraClearFlags.Nothing)
+                {
+                    savedClear = CameraClearFlags.SolidColor;
+                    savedBackground = Color.black;
+                }
+                return;
+            }
             if (GameCam.cullingMask != 0) savedMask = GameCam.cullingMask;
             if (GameCam.clearFlags != CameraClearFlags.SolidColor || GameCam.backgroundColor != Color.clear)
             {
