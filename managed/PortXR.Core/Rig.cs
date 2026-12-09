@@ -441,7 +441,7 @@ namespace PortXR
                 eye.enabled = true;
                 StackPasses(e, eye, refreshExtras);
             }
-            if (refreshExtras && !byHand) headPost = CameraPost.Off(cam);
+            if (refreshExtras) headPost = CameraPost.Off(cam);
             PlaceReticle(camT2);
             Held = 0;
             if (Out.aiming != 0 && Out.handAiming != 0 && Settings.WeaponInHand.Value)
@@ -835,9 +835,11 @@ namespace PortXR
             {
                 WatchDraws();
                 Camera first = null;
+                handDrawn.Clear();
                 foreach (var cam in Find.All<Camera>())
                 {
                     if (cam.name != wanted || cam.enabled || IsEye(cam) || cam.orthographic || !Candidate(cam)) continue;
+                    handDrawn.Add(cam.GetInstanceID());
                     if (first == null) first = cam;
                     if (!Drawn(cam, out _)) continue;
                     if (cam == GameCam) return cam;
@@ -860,6 +862,15 @@ namespace PortXR
         static readonly System.Collections.Generic.Dictionary<int, Draw> draws = new System.Collections.Generic.Dictionary<int, Draw>();
         internal static int DrawsSeen => draws.Count;
         static bool drawsWatched;
+        // While the eyes render, the switched-off cameras of the name draw nothing and clear to transparent: their flat
+        // picture would fill the UI panel. Set as each draw starts (the game writes its layers right before it) and put
+        // back as it ends.
+        static readonly System.Collections.Generic.HashSet<int> handDrawn = new System.Collections.Generic.HashSet<int>();
+        static bool hideDraws;
+        static Camera blanked;
+        static int blankedMask;
+        static CameraClearFlags blankedClear;
+        static Color blankedBackground;
 
         static void WatchDraws()
         {
@@ -869,8 +880,10 @@ namespace PortXR
             {
 #if IL2CPP
                 Camera.onPreCull = Il2CppSystem.Delegate.Combine(Camera.onPreCull, (Camera.CameraCallback)new Action<Camera>(OnDraw)).Cast<Camera.CameraCallback>();
+                Camera.onPostRender = Il2CppSystem.Delegate.Combine(Camera.onPostRender, (Camera.CameraCallback)new Action<Camera>(OnDrawn)).Cast<Camera.CameraCallback>();
 #else
                 Camera.onPreCull += OnDraw;
+                Camera.onPostRender += OnDrawn;
 #endif
             }
             catch (Exception e)
@@ -889,6 +902,28 @@ namespace PortXR
                 d.clear = was.clear;
             }
             draws[id] = d;
+            Unblank();
+            if (!hideDraws || !handDrawn.Contains(id)) return;
+            blanked = cam;
+            blankedMask = cam.cullingMask;
+            blankedClear = cam.clearFlags;
+            blankedBackground = cam.backgroundColor;
+            cam.cullingMask = 0;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.clear;
+        }
+
+        static void OnDrawn(Camera cam) => Unblank();
+
+        static void Unblank()
+        {
+            if (blanked != null)
+            {
+                blanked.cullingMask = blankedMask;
+                blanked.clearFlags = blankedClear;
+                blanked.backgroundColor = blankedBackground;
+            }
+            blanked = null;
         }
 
         static bool Drawn(Camera cam, out Draw d) => draws.TryGetValue(cam.GetInstanceID(), out d) && d.frame >= Time.frameCount - 1;
@@ -1026,6 +1061,7 @@ namespace PortXR
 
         void HideGameCamera()
         {
+            hideDraws = byHand;
             // A camera drawn by hand gets its layers, clearing and target from the game before every pass: writing
             // them here does nothing, and its layers are the ones it was drawn with.
             if (byHand)
@@ -1102,6 +1138,7 @@ namespace PortXR
         void RestoreCamera()
         {
             screenCleared = false;
+            hideDraws = false;
             canvases.Restore();
             screenQuads.Restore();
             handHeld.Restore();
