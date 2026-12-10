@@ -14,7 +14,8 @@
 #   F9  Unity 2022.3, built-in pipeline, Mono with managed code stripping (class libraries trimmed)
 #   F10 Unity 2022.3, HDRP with Bloom, Mono
 #   F11 Unity 2022.3, built-in pipeline with the Post Processing v2 package (Bloom), Mono
-param([Parameter(Mandatory)][ValidateSet("F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11")][string]$Name, [string]$Editors = "E:\Unity\Editor")
+#   F12 Unity 2022.3, built-in pipeline with the Post Processing v2 package (Bloom), IL2CPP
+param([Parameter(Mandatory)][ValidateSet("F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12")][string]$Name, [string]$Editors = "E:\Unity\Editor")
 $fixtures = @{
     F0 = @{ Unity = "2018.4.36f1"; Args = "-runtime legacy"; Urp = $false }
     F1 = @{ Unity = "2022.3.62f3"; Args = ""; Urp = $false }
@@ -28,6 +29,7 @@ $fixtures = @{
     F9 = @{ Unity = "2022.3.62f3"; Args = "-strip low"; Urp = $false }
     F10 = @{ Unity = "2022.3.62f3"; Args = ""; Pipeline = "FixtureHdrp.cs" }
     F11 = @{ Unity = "2022.3.62f3"; Args = ""; Pipeline = "FixturePpv2.cs" }
+    F12 = @{ Unity = "2022.3.62f3"; Args = "-backend il2cpp"; Pipeline = "FixturePpv2.cs" }
 }
 $f = $fixtures[$Name]
 $project = Join-Path $PSScriptRoot $Name

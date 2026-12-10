@@ -68,7 +68,7 @@ Before a pull request:
 - `cargo clippy --manifest-path app\Cargo.toml` shows no warnings.
 - `.\build.ps1` builds without errors.
 - For plugin or native changes, run at least F1 (Mono) and F3 (IL2CPP), and the fixture that matches what you
-  changed (F4 or F7 for D3D12, F2/F5/F10/F11 for post-processing). Say in the pull request which ones you ran.
+  changed (F4 or F7 for D3D12, F2/F5/F10/F11/F12 for post-processing). Say in the pull request which ones you ran.
   If you cannot run the harness, say so; a maintainer will.
 
 ## Code style

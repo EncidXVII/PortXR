@@ -8,7 +8,7 @@ back to one commit.
 1. **Commit** everything. `release.ps1` refuses a dirty tree.
 2. **Regress**: every fixture must pass every gate:
    ```
-   foreach ($f in "F0","F1","F2","F3","F4","F5","F6","F7","F8","F10","F11") { python harness\run.py --fixture $f --secondary }
+   foreach ($f in "F0","F1","F2","F3","F4","F5","F6","F7","F8","F10","F11","F12") { python harness\run.py --fixture $f --secondary }
    ```
    For a change to a real-game behaviour, also check that game offline (single-player titles only).
 3. **Pack**: `.\release.ps1 -Test` gives `release\PortXR-<version>-test-<commit>.zip` and `SHA256SUMS.txt`. The zip

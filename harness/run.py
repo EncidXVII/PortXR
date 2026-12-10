@@ -27,7 +27,7 @@ OUT = os.path.join(ROOT, "harness", "out")
 APP = os.path.join(ROOT, "dist", "PortXR.exe")
 PORT = 47800
 MENU_BIT, A_BIT = 64, 1
-POST_FIXTURES = {"F2", "F5", "F7", "F10", "F11"}  # fixtures whose game camera has post-processing to carry over
+POST_FIXTURES = {"F2", "F5", "F7", "F10", "F11", "F12"}  # fixtures whose game camera has post-processing to carry over
 PAD_FIXTURES = {"F6"}  # fixtures that read the Input System package
 user32 = ctypes.windll.user32
 

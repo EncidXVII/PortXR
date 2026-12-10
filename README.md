@@ -238,6 +238,7 @@ Fixtures are generated from `fixtures/shared` with `fixtures\build.ps1 -Name F1`
 | F9 | 2022.3 | Mono, code trimming on | D3D11 | built-in (detection only: the app refuses it) |
 | F10 | 2022.3 | Mono | D3D11 | HDRP + Bloom |
 | F11 | 2022.3 | Mono | D3D11 | built-in + Post Processing v2 (Bloom) |
+| F12 | 2022.3 | IL2CPP | D3D11 | built-in + Post Processing v2 (Bloom) |
 
 Godot VR has its own gates. `python harness\godot_core.py --secondary` runs fixture G1 (`fixtures/G1`, a Godot 4.5
 project: a room of coloured boxes, a HUD, a PLAY button, a splash camera before the player's) as an exported game (the
