@@ -388,10 +388,13 @@ namespace PortXR
                 return;
             }
             HideGameCamera();
-            if (!byHand) Sink();
-            // A hand-drawn camera may cover only part of the window (a 16:9 picture in a wider one); nothing clears
-            // the rest, which would keep old frames on the UI panel.
-            else screenCleared = clearScreen.Run(() =>
+            if (byHand) screenCleared = false;
+            else Sink();
+            // A head camera may cover only part of the window (a 16:9 picture in a wider one), and one drawn by hand
+            // is set up by the game: nothing clears the rest, which would keep old frames (the desktop mirror) on the
+            // UI panel.
+            var covers = cam.rect;
+            if (!screenCleared && (byHand || (cam.targetTexture == null && (covers.width < 0.99f || covers.height < 0.99f)))) screenCleared = clearScreen.Run(() =>
             {
                 var was = RenderTexture.active;
                 RenderTexture.active = null;
