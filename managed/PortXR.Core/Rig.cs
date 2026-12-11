@@ -390,15 +390,13 @@ namespace PortXR
             HideGameCamera();
             if (byHand) screenCleared = false;
             else Sink();
-            // A head camera may cover only part of the window (a 16:9 picture in a wider one), and one drawn by hand
-            // is set up by the game: nothing clears the rest, which would keep old frames (the desktop mirror) on the
-            // UI panel. The cleared sides stay see-through, so a picture the game still paints opaque fills only its own
+            // A camera drawn by hand is set up by the game and may fill only part of the window (a 16:9 picture in a
+            // wider one): nothing clears the rest, which would keep old frames (the desktop mirror) on the UI panel.
+            // Only for such a camera: an ordinary letterboxed head stays as it was. The cleared sides stay see-through, so a picture the game still paints opaque fills only its own
             // share of the panel: that share is what "fully opaque" means when the panel's black is keyed out. It is
             // the part of the window any camera draws to: the game may draw the head into a texture and show that
             // through a narrower UI camera (HolyKnightRicca).
-            var covers = cam.rect;
-            bool partly = !screenCleared && (byHand || (cam.targetTexture == null && (covers.width < 0.99f || covers.height < 0.99f)));
-            if (!partly) uiCover = 1;
+            if (screenCleared || !byHand) uiCover = 1;
             else
             {
                 if (uiCover >= 1 || Time.frameCount % 30 == 0)
@@ -409,8 +407,7 @@ namespace PortXR
                         x0 = Mathf.Min(x0, r.xMin); y0 = Mathf.Min(y0, r.yMin);
                         x1 = Mathf.Max(x1, r.xMax); y1 = Mathf.Max(y1, r.yMax);
                     }
-                    if (!byHand) Add(covers);
-                    else if (Drawn(cam, out var drawn) && drawn.screen) Add(drawn.rect);
+                    if (Drawn(cam, out var drawn) && drawn.screen) Add(drawn.rect);
                     foreach (var c in Camera.allCameras)
                         if (c != cam && c.targetTexture == null && !IsEye(c)) Add(c.rect);
                     uiCover = x1 > x0 && y1 > y0 ? Mathf.Clamp(Mathf.Clamp01(x1 - x0) * Mathf.Clamp01(y1 - y0), 0.01f, 0.999f) : 0.999f;
