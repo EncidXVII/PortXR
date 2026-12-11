@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.6 - 2026-12-11
+
+- New setting `HandDrawnCamera` (off by default, for scripts and the settings file): with `CameraName` set, PortXR
+  follows a camera the game keeps switched off and draws by hand. Holy Knight Ricca's novel scenes had no head camera
+  and showed flat; they now play in VR, and the view follows the cuts.
+  - Of several cameras of the name, the one the game draws is the head, also when it is drawn more than once a frame
+    with different layers, or less often than every frame.
+  - The game's flat picture stays off the UI panel, split-screen views included, so only menus and text show there.
+  - Built-in render pipeline only.
+- New setting `EffectsOff`: post-processing effects the headset view leaves out, as type names separated by `;`
+  (`DepthOfField;AutoExposure`). The flat game keeps them. For games on the Post Processing v2 package. Depth of
+  field tuned for the flat picture blurred whole shots in the headset.
+- Scripts can read and change both through `portxr.get` and `portxr.set`.
+
 ## 0.7.5 - 2026-12-06
 
 - IL2CPP games whose first scene has no 3D camera (a logo or loading screen) no longer crash in `d3d11.dll` when the
