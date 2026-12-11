@@ -392,15 +392,21 @@ namespace PortXR
             else Sink();
             // A head camera may cover only part of the window (a 16:9 picture in a wider one), and one drawn by hand
             // is set up by the game: nothing clears the rest, which would keep old frames (the desktop mirror) on the
-            // UI panel.
-            var covers = cam.rect;
-            if (!screenCleared && (byHand || (cam.targetTexture == null && (covers.width < 0.99f || covers.height < 0.99f)))) screenCleared = clearScreen.Run(() =>
+            // UI panel. The cleared sides stay see-through, so a picture the game still paints opaque fills only its own
+            // share of the panel: that share is what "fully opaque" means when the panel's black is keyed out.
+            var covers = byHand && Drawn(cam, out var drawn) ? drawn.rect : cam.rect;
+            uiCover = 1;
+            if (!screenCleared && (byHand || (cam.targetTexture == null && (covers.width < 0.99f || covers.height < 0.99f))))
             {
-                var was = RenderTexture.active;
-                RenderTexture.active = null;
-                GL.Clear(true, true, Color.clear);
-                RenderTexture.active = was;
-            });
+                uiCover = Mathf.Clamp01(covers.width * covers.height);
+                screenCleared = clearScreen.Run(() =>
+                {
+                    var was = RenderTexture.active;
+                    RenderTexture.active = null;
+                    GL.Clear(true, true, Color.clear);
+                    RenderTexture.active = was;
+                });
+            }
             HideOtherCameras();
             canvases.Apply(c => c == GameCam || (others.TryGetValue(c.GetInstanceID(), out var o) && !c.orthographic && (o.mask & ~UiLayers) != 0));
             // Pipeline settings rarely change; a refresh every second catches in-game graphics option changes. The
@@ -697,6 +703,7 @@ namespace PortXR
             // (keying a clean panel made dark HUD frames and crosshairs see-through).
             f.uiKey = Settings.UiBlack.Value == UiBackground.SeeThrough ? 1 : Settings.UiBlack.Value == UiBackground.Keep ? 2
                 : screenCleared ? 3 : 0;
+            f.uiCover = uiCover;
             f.scene = sceneHandle;
             if (stereo && reticleShown)
             {
@@ -805,7 +812,8 @@ namespace PortXR
                 savedMask = GameCam.cullingMask;
                 savedClear = GameCam.clearFlags;
                 savedBackground = GameCam.backgroundColor;
-                Plugin.Log.LogInfo("Head camera: " + GameCam.name);
+                Plugin.Log.LogInfo("Head camera: " + GameCam.name + (byHand && draws.TryGetValue(GameCam.GetInstanceID(), out var d)
+                    ? $" (drawn by hand, every {d.every} frame(s), #{GameCam.GetInstanceID()})" : ""));
             }
             return GameCam;
         }
@@ -868,10 +876,12 @@ namespace PortXR
         // What the game drew, by camera: the frame, the layers of every pass in it (a camera drawn by hand can be drawn
         // more than once a frame, each time with other layers: scenery, then characters) and how the first pass
         // cleared. Built-in pipeline only; elsewhere nothing is seen and the first camera of the name is followed with
-        // the layers it shows.
+        // the layers it shows. A game may draw a camera less often than every frame (each half of a split screen in
+        // turn): it counts as drawn for as long as its own pace says, or the head swapped between the halves.
         struct Draw
         {
-            public int frame, mask;
+            public int frame, mask, every;
+            public Rect rect;
             public CameraClearFlags clear;
         }
         static readonly System.Collections.Generic.Dictionary<int, Draw> draws = new System.Collections.Generic.Dictionary<int, Draw>();
@@ -911,11 +921,17 @@ namespace PortXR
         static void OnDraw(Camera cam)
         {
             int id = cam.GetInstanceID();
-            var d = new Draw { frame = Time.frameCount, mask = cam.cullingMask, clear = cam.clearFlags };
-            if (draws.TryGetValue(id, out var was) && was.frame == d.frame)
+            var d = new Draw { frame = Time.frameCount, mask = cam.cullingMask, clear = cam.clearFlags, every = 1, rect = cam.rect };
+            if (draws.TryGetValue(id, out var was))
             {
-                d.mask |= was.mask;
-                d.clear = was.clear;
+                if (was.frame == d.frame)
+                {
+                    d.mask |= was.mask;
+                    d.clear = was.clear;
+                    d.every = was.every;
+                    d.rect = was.rect;
+                }
+                else d.every = Math.Min(d.frame - was.frame, 30);
             }
             draws[id] = d;
             Unblank();
@@ -944,7 +960,7 @@ namespace PortXR
             blanked = null;
         }
 
-        static bool Drawn(Camera cam, out Draw d) => draws.TryGetValue(cam.GetInstanceID(), out d) && d.frame >= Time.frameCount - 1;
+        static bool Drawn(Camera cam, out Draw d) => draws.TryGetValue(cam.GetInstanceID(), out d) && d.frame >= Time.frameCount - (d.every > 1 ? d.every + 1 : 1);
 
         // Cameras drawing to the screen, and ones drawing the world into a screen-shaped texture that the game then
         // shows on a quad (low-resolution pixel art, CRT looks): the world camera is the head there. Our own preview
@@ -1026,6 +1042,7 @@ namespace PortXR
         // camera gets its texture back when the eyes stop. Not for a URP camera stack here either.
         RenderTexture sink, gameTarget;
         bool sinkWanted, screenCleared, stacked;
+        float uiCover = 1;
         int stackOf;
         readonly Optional clearScreen = new Optional("Screen clear");
 

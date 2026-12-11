@@ -56,6 +56,9 @@ struct PrxFrame {
     // UI camera wrote alpha 1; until `scene` changes), 1 always see-through, 2 never, 3 auto measured afresh (the head
     // camera now draws off screen and the screen is cleared for the UI).
     int32_t uiKey, scene;
+    // Share of the window the game's picture covers when the rest was cleared (a letterboxed head camera), 0..1: the
+    // panel counts as opaque when that much of it is.
+    float uiCover;
     // Part of the panel never keyed (the VR menu, whose dark background must stay solid): UV from the top-left,
     // x0 y0 x1 y1; an empty rect keys everything.
     float keepRect[4];

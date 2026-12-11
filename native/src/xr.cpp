@@ -177,7 +177,8 @@ bool ui_key(const PrxFrame& f) {
     }
     float opaque = g_gpu->opaque_fraction();
     if (opaque >= 0 && !g_uiKeyed) {
-        g_opaqueProbes = opaque > 0.97f ? g_opaqueProbes + 1 : 0;
+        float cover = f.uiCover > 0.3f && f.uiCover < 1 ? f.uiCover : 1;
+        g_opaqueProbes = opaque > 0.97f * cover ? g_opaqueProbes + 1 : 0;
         if (g_opaqueProbes >= 2) {
             g_uiKeyed = true;
             prx_log("UI panel is opaque (%.0f%%); its black is made see-through", opaque * 100);

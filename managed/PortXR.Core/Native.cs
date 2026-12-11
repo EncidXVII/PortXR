@@ -40,6 +40,7 @@ namespace PortXR
         public float watchLit;
         public float watchX, watchY, watchZ, watchRadius, watchAlpha;
         public int uiKey, scene;
+        public float uiCover;
         public float keepX0, keepY0, keepX1, keepY1;
         public int window;
         public Layer windowL, windowR;
