@@ -393,12 +393,28 @@ namespace PortXR
             // A head camera may cover only part of the window (a 16:9 picture in a wider one), and one drawn by hand
             // is set up by the game: nothing clears the rest, which would keep old frames (the desktop mirror) on the
             // UI panel. The cleared sides stay see-through, so a picture the game still paints opaque fills only its own
-            // share of the panel: that share is what "fully opaque" means when the panel's black is keyed out.
-            var covers = byHand && Drawn(cam, out var drawn) ? drawn.rect : cam.rect;
-            uiCover = 1;
-            if (!screenCleared && (byHand || (cam.targetTexture == null && (covers.width < 0.99f || covers.height < 0.99f))))
+            // share of the panel: that share is what "fully opaque" means when the panel's black is keyed out. It is
+            // the part of the window any camera draws to: the game may draw the head into a texture and show that
+            // through a narrower UI camera (HolyKnightRicca).
+            var covers = cam.rect;
+            bool partly = !screenCleared && (byHand || (cam.targetTexture == null && (covers.width < 0.99f || covers.height < 0.99f)));
+            if (!partly) uiCover = 1;
+            else
             {
-                uiCover = Mathf.Clamp01(covers.width * covers.height);
+                if (uiCover >= 1 || Time.frameCount % 30 == 0)
+                {
+                    float x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+                    void Add(Rect r)
+                    {
+                        x0 = Mathf.Min(x0, r.xMin); y0 = Mathf.Min(y0, r.yMin);
+                        x1 = Mathf.Max(x1, r.xMax); y1 = Mathf.Max(y1, r.yMax);
+                    }
+                    if (!byHand) Add(covers);
+                    else if (Drawn(cam, out var drawn) && drawn.screen) Add(drawn.rect);
+                    foreach (var c in Camera.allCameras)
+                        if (c != cam && c.targetTexture == null && !IsEye(c)) Add(c.rect);
+                    uiCover = x1 > x0 && y1 > y0 ? Mathf.Clamp(Mathf.Clamp01(x1 - x0) * Mathf.Clamp01(y1 - y0), 0.01f, 0.999f) : 0.999f;
+                }
                 screenCleared = clearScreen.Run(() =>
                 {
                     var was = RenderTexture.active;
@@ -882,6 +898,7 @@ namespace PortXR
         {
             public int frame, mask, every;
             public Rect rect;
+            public bool screen;
             public CameraClearFlags clear;
         }
         static readonly System.Collections.Generic.Dictionary<int, Draw> draws = new System.Collections.Generic.Dictionary<int, Draw>();
@@ -921,7 +938,7 @@ namespace PortXR
         static void OnDraw(Camera cam)
         {
             int id = cam.GetInstanceID();
-            var d = new Draw { frame = Time.frameCount, mask = cam.cullingMask, clear = cam.clearFlags, every = 1, rect = cam.rect };
+            var d = new Draw { frame = Time.frameCount, mask = cam.cullingMask, clear = cam.clearFlags, every = 1, rect = cam.rect, screen = cam.targetTexture == null };
             if (draws.TryGetValue(id, out var was))
             {
                 if (was.frame == d.frame)
@@ -930,6 +947,7 @@ namespace PortXR
                     d.clear = was.clear;
                     d.every = was.every;
                     d.rect = was.rect;
+                    d.screen = was.screen;
                 }
                 else d.every = Math.Min(d.frame - was.frame, 30);
             }
