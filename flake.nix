@@ -14,7 +14,7 @@
   outputs =
     { self, nixpkgs }:
     let
-      version = "0.7.5";
+      version = "0.7.6";
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       meta = {
@@ -33,7 +33,7 @@
         inherit version meta;
         src = pkgs.fetchurl {
           url = "https://github.com/EncidXVII/PortXR/releases/download/v${version}/PortXR-${version}-linux.tar.gz";
-          hash = "sha256-DEobIGXSRoprt9NioKIShGFoqCBDWfYDaBTNYvlJrOc=";
+          hash = "sha256-dSPCtH1XP829nTwuUd/wJJK39fWTRdqsWsx/QupyMqo=";
         };
         # The tarball has no top folder.
         sourceRoot = "source";
